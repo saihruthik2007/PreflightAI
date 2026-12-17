@@ -1,0 +1,11 @@
+[
+  {
+    "date": "2026-11-02",
+    "service": "payments",
+    "change": "Raised DB connection pool from 20 to 200",
+    "outcome": "failed",
+    "error_log": "FATAL: too many connections",
+    "root_cause": "Pool exceeded database max_connections",
+    "fix": "Check max_connections and use PgBouncer"
+  }
+]
