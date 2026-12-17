@@ -4,7 +4,7 @@ from groq import Groq
 from hindsight_client import Hindsight
 
 load_dotenv()
-BANK = "preflight-deploys"
+BANK = "preflight-deploys-v2"
 
 def memory():
     return Hindsight(base_url=os.environ["HINDSIGHT_BASE_URL"],

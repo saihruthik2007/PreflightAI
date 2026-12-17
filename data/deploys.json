@@ -1,11 +1,272 @@
 [
-  {
-    "date": "2026-11-02",
+    {
+    "date": "2026-06-03",
+    "service": "orders",
+    "change": "Add idempotency key validation to checkout endpoint",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-06-09",
     "service": "payments",
-    "change": "Raised DB connection pool from 20 to 200",
+    "change": "Introduce parallel webhook retry workers for settlement events",
     "outcome": "failed",
-    "error_log": "FATAL: too many connections",
-    "root_cause": "Pool exceeded database max_connections",
-    "fix": "Check max_connections and use PgBouncer"
-  }
+    "error_log": "FATAL: remaining connection slots are reserved for non-replication superuser connections (SQLSTATE 53300)",
+    "root_cause": "Each new retry worker spawned its own PostgreSQL connection pool of size 25, causing database connection exhaustion across 12 pods.",
+    "fix": "Reduced per-pod pool size to 8 and routed worker queries through PgBouncer in transaction pooling mode."
+    },
+    {
+    "date": "2026-06-15",
+    "service": "notifications",
+    "change": "Switch transactional email provider to secondary SMTP relay",
+    "outcome": "failed",
+    "error_log": "ConfigError: required environment variable SMTP_RELAY_API_KEY is undefined at startup",
+    "root_cause": "Missing environment variables in the production Kubernetes secret manifest after renaming the key during staging tests.",
+    "fix": "Added SMTP_RELAY_API_KEY to the production secret store and redeployed with a startup config validation check."
+    },
+    {
+    "date": "2026-06-21",
+    "service": "search",
+    "change": "Tune BM25 ranking weights for product title matches",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-06-28",
+    "service": "orders",
+    "change": "Add tax_jurisdiction column with non-null default to orders table",
+    "outcome": "failed",
+    "error_log": "ERROR: canceling statement due to lock timeout on relation orders during ALTER TABLE",
+    "root_cause": "Schema migration locks blocked concurrent read and write queries while acquiring an ACCESS EXCLUSIVE lock on a 45M-row table.",
+    "fix": "Split the migration into adding a nullable column first, backfilling in batches, and applying the NOT VALID constraint."
+    },
+    {
+    "date": "2026-07-04",
+    "service": "auth",
+    "change": "Implement sliding-window rate limiter on password reset requests",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-07-11",
+    "service": "search",
+    "change": "Enable in-memory synonym expansion cache for catalog queries",
+    "outcome": "failed",
+    "error_log": "Container search-api-7d9f4 terminated with exit code 137 (OOMKilled)",
+    "root_cause": "Out-of-memory kills triggered because the synonym cache loaded the full uncompressed dictionary into heap without an eviction cap.",
+    "fix": "Added an LRU eviction limit of 50,000 entries and raised the container memory limit from 1Gi to 2Gi."
+    },
+    {
+    "date": "2026-07-18",
+    "service": "payments",
+    "change": "Support partial refunds for multi-currency card transactions",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-07-24",
+    "service": "orders",
+    "change": "Add real-time inventory reservation check before order creation",
+    "outcome": "failed",
+    "error_log": "TimeoutError: Knex: Timeout acquiring a connection. The pool is probably full.",
+    "root_cause": "Database connection exhaustion caused by unclosed transactions in an error branch when inventory checks timed out.",
+    "fix": "Wrapped the reservation query in a try-finally block to guarantee connection release and added a 3-second statement timeout."
+    },
+    {
+    "date": "2026-07-30",
+    "service": "notifications",
+    "change": "Add localized push notification templates for French and German users",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-08-05",
+    "service": "auth",
+    "change": "Integrate backup SMS provider for multi-factor authentication codes",
+    "outcome": "failed",
+    "error_log": "RuntimeError: Missing required env var MFA_BACKUP_SENDER_ID when initializing SMS client",
+    "root_cause": "Missing environment variables in the Terraform deployment module for the production auth cluster.",
+    "fix": "Populated MFA_BACKUP_SENDER_ID in the production Terraform variables and added a CI check comparing staging and prod env schemas."
+    },
+    {
+    "date": "2026-08-12",
+    "service": "payments",
+    "change": "Create composite index on ledger_entries for merchant_id and created_at",
+    "outcome": "failed",
+    "error_log": "ERROR: deadlock detected while waiting for ShareLock on relation ledger_entries",
+    "root_cause": "Schema migration locks occurred because CREATE INDEX ran without the CONCURRENTLY option during peak settlement traffic.",
+    "fix": "Rewrote the migration to use CREATE INDEX CONCURRENTLY outside of a transaction block."
+    },
+    {
+    "date": "2026-08-19",
+    "service": "search",
+    "change": "Add facet filtering for seller ratings and shipping speed",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-08-25",
+    "service": "notifications",
+    "change": "Batch weekly digest email rendering into a single worker process",
+    "outcome": "failed",
+    "error_log": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory (exit code 137)",
+    "root_cause": "Out-of-memory kills happened when the worker loaded all 200,000 recipient payloads into memory before streaming rendered HTML.",
+    "fix": "Refactored the digest job to stream recipients in chunks of 500 using a database cursor."
+    },
+    {
+    "date": "2026-09-01",
+    "service": "orders",
+    "change": "Expose estimated delivery window on order detail API response",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-09-07",
+    "service": "auth",
+    "change": "Log detailed device metadata on every session refresh",
+    "outcome": "failed",
+    "error_log": "pq: sorry, too many clients already",
+    "root_cause": "Database connection exhaustion resulted from synchronous audit inserts holding connections open during a traffic spike.",
+    "fix": "Moved device metadata logging to an asynchronous Kafka queue and capped auth service max_open_conns at 15 per instance."
+    },
+    {
+    "date": "2026-09-14",
+    "service": "payments",
+    "change": "Upgrade payment gateway SDK to v4.2 for 3DS2 compliance",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-09-20",
+    "service": "search",
+    "change": "Route typo-tolerance queries to dedicated spellcheck microservice",
+    "outcome": "failed",
+    "error_log": "ValueError: SPELLCHECK_SERVICE_URL environment variable not set",
+    "root_cause": "Missing environment variables in the Helm chart values file for the us-east production namespace.",
+    "fix": "Added SPELLCHECK_SERVICE_URL to values-prod.yaml and added a Helm template required guard."
+    },
+    {
+    "date": "2026-09-26",
+    "service": "orders",
+    "change": "Generate downloadable PDF invoices on-demand from order history",
+    "outcome": "failed",
+    "error_log": "kernel: Out of memory: Killed process 412 (chromium-headless) total-vm:3145728kB",
+    "root_cause": "Out-of-memory kills triggered by spawning multiple headless browser instances concurrently inside a 1.5Gi container.",
+    "fix": "Replaced headless browser rendering with a lightweight streaming PDF library and limited concurrent invoice jobs to 4."
+    },
+    {
+    "date": "2026-10-02",
+    "service": "notifications",
+    "change": "Add webhook delivery status dashboard metrics to Prometheus",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-10-08",
+    "service": "auth",
+    "change": "Change user_roles.role_name column type from VARCHAR(32) to VARCHAR(64)",
+    "outcome": "failed",
+    "error_log": "ERROR: lock timeout exceeded while waiting for AccessExclusiveLock on table user_roles",
+    "root_cause": "Schema migration locks stalled login verification queries because a long-running reporting query held a shared lock on user_roles.",
+    "fix": "Terminated the blocking analytics query, set lock_timeout to 2s with retry backoff, and reran the migration off-peak."
+    },
+    {
+    "date": "2026-10-14",
+    "service": "payments",
+    "change": "Add automated daily reconciliation report generator for finance",
+    "outcome": "failed",
+    "error_log": "Pod payments-reconciler-5c8b2 evicted: OOMKilled (limit 2048Mi exceeded)",
+    "root_cause": "Out-of-memory kills caused by fetching an entire month of settlement rows into a single in-memory DataFrame.",
+    "fix": "Updated the reconciler to aggregate totals directly in SQL and paginate detailed discrepancy rows."
+    },
+    {
+    "date": "2026-10-20",
+    "service": "search",
+    "change": "Enable autocomplete prefix caching in Redis",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-10-26",
+    "service": "orders",
+    "change": "Integrate new regional carrier API for express shipping rates",
+    "outcome": "failed",
+    "error_log": "StartupFailure: CARRIER_EXPRESS_WEBHOOK_URL is empty or missing",
+    "root_cause": "Missing environment variables because the deployment pipeline did not sync newly created AWS Parameter Store entries.",
+    "fix": "Synced the Parameter Store path in the CI/CD workflow and redeployed the orders service."
+    },
+    {
+    "date": "2026-11-01",
+    "service": "auth",
+    "change": "Add role-based access control audit trail for admin impersonation",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-11-06",
+    "service": "payments",
+    "change": "Scale horizontal pod autoscaler max replicas from 10 to 30 for holiday traffic",
+    "outcome": "failed",
+    "error_log": "FATAL: remaining connection slots are reserved for non-replication superuser connections",
+    "root_cause": "Database connection exhaustion occurred when autoscaling spun up 28 pods, exceeding the database max_connections limit of 300.",
+    "fix": "Lowered per-pod connection pool max from 15 to 6 and increased PgBouncer default_pool_size with connection queuing."
+    },
+    {
+    "date": "2026-11-12",
+    "service": "notifications",
+    "change": "Implement exponential backoff for failed mobile push deliveries",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    },
+    {
+    "date": "2026-11-18",
+    "service": "orders",
+    "change": "Add foreign key constraint between order_items and warehouse_bins",
+    "outcome": "failed",
+    "error_log": "ERROR: canceling statement due to lock timeout on relation order_items",
+    "root_cause": "Schema migration locks blocked checkout writes while PostgreSQL validated the new foreign key across 80M rows.",
+    "fix": "Added the foreign key using NOT VALID first, then ran VALIDATE CONSTRAINT in a separate non-blocking step."
+    },
+    {
+    "date": "2026-11-23",
+    "service": "search",
+    "change": "Deploy vector embedding reranker model for semantic product search",
+    "outcome": "failed",
+    "error_log": "OOMKilled: container search-reranker exceeded memory limit of 4Gi (exit code 137)",
+    "root_cause": "Out-of-memory kills happened because each Gunicorn worker loaded a separate 1.2GB copy of the reranker model into RAM.",
+    "fix": "Enabled preload_app to share model weights via copy-on-write and switched to quantized int8 weights."
+    },
+    {
+    "date": "2026-11-29",
+    "service": "payments",
+    "change": "Add automated circuit breaker for slow bank transfer status checks",
+    "outcome": "success",
+    "error_log": "",
+    "root_cause": "",
+    "fix": ""
+    }
 ]
